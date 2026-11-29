@@ -60,6 +60,28 @@ export default class TorrentDeletion {
         }
     }
 
+    /**
+     * Remove several photos from the room in one request. Each photo's cached
+     * image goes at once, and photos with no torrent yet leave the view at
+     * once, as with one photo. Resolves to the infoHashes the server removed.
+     */
+    deleteItems(tiles) {
+        const valid = (tiles || []).filter(tile => tile && tile.infoHash);
+        if (!valid.length) return Promise.resolve([]);
+        valid.forEach(tile => {
+            cacheDelete(tile.infoHash).catch(() => {});
+            if (!tile.torrent) {
+                tile.deleted = true;
+                this.master.emitter.emit('photos', { type: 'delete', item: tile.infoHash });
+            }
+        });
+        return this.service.removePhotos([...new Set(valid.map(tile => tile.infoHash))])
+            .then(removed => {
+                Logger.info('removed ' + removed.length + ' photos');
+                return removed;
+            });
+    }
+
     handlePhotoDeleteEvent(infoHash) {
         // Validate infoHash is provided
         if(!infoHash) {

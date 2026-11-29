@@ -26,6 +26,8 @@ import QrCode2Rounded from '@mui/icons-material/QrCode2Rounded';
 import SyncAltRounded from '@mui/icons-material/SyncAltRounded';
 import GraphicEqRounded from '@mui/icons-material/GraphicEqRounded';
 import FeedbackOutlined from '@mui/icons-material/FeedbackOutlined';
+import DeleteSweepRounded from '@mui/icons-material/DeleteSweepRounded';
+import ChecklistRounded from '@mui/icons-material/ChecklistRounded';
 
 import RoomPrivacy from '../RoomPrivacy';
 import LightReceive, { RECEIVE_TITLE } from '../nearby/LightReceive';
@@ -42,6 +44,9 @@ import { roomCryptoKey } from '../privateRoom';
 import { sealText } from '../security/roomKey';
 import ProblemReport, { REPORT_TITLE } from '../report/ProblemReport';
 import { NICKNAME_KEY, MAX_NAME, NAME_ERROR, saveMyName } from './PeerNameField';
+import { RemoveDialog } from '../gallery/SelectionBar';
+import { REMOVE_ALL_TITLE, removeAllText } from '../gallery/removeLabel';
+import { SELECT_PHOTOS_TITLE } from '../gallery/SelectPhotos';
 
 export const ROOM_NAME_MAX = 60;
 const GO_BACK = 'To go back, open it under Your rooms.';
@@ -188,8 +193,12 @@ export default function RoomMenu({ master, name, label, isPrivate = false, missi
     const [bySound, setBySound] = useState(false);
     const [sendByCamera, setSendByCamera] = useState(false);
     const [reporting, setReporting] = useState(false);
+    const [clearing, setClearing] = useState(null);
     const away = useServerAway(master);
     const geek = readMode() === 'geek';
+    // Only the browser that started the room may remove all its photos at once.
+    const creator = !!master.service?.isCreator;
+    const roomPhotos = () => master.roomPhotos?.all?.() || [];
 
     const pick = (action) => () => {
         setAnchor(null);
@@ -247,6 +256,19 @@ export default function RoomMenu({ master, name, label, isPrivate = false, missi
                     <ListItemIcon><ShieldOutlined fontSize="small" /></ListItemIcon>
                     <ListItemText primary="Privacy" />
                 </MenuItem>
+                {/* The other modes select on their list of photos; the geek map has none. */}
+                {geek && (
+                    <MenuItem onClick={pick(() => master.emitter.emit('selectPhotos'))}>
+                        <ListItemIcon><ChecklistRounded fontSize="small" /></ListItemIcon>
+                        <ListItemText primary={SELECT_PHOTOS_TITLE} secondary="To save or remove several at once" />
+                    </MenuItem>
+                )}
+                {creator && (
+                    <MenuItem onClick={pick(() => setClearing(roomPhotos()))} disabled={away}>
+                        <ListItemIcon><DeleteSweepRounded fontSize="small" color="error" /></ListItemIcon>
+                        <ListItemText primary={REMOVE_ALL_TITLE} secondary="You started this room" />
+                    </MenuItem>
+                )}
                 <MenuItem onClick={pick(() => setSendByCamera(true))} disabled={missingKey}>
                     <ListItemIcon><QrCode2Rounded fontSize="small" /></ListItemIcon>
                     <ListItemText primary={SEND_MANY_TITLE} secondary="To another phone, with no network" />
@@ -287,6 +309,15 @@ export default function RoomMenu({ master, name, label, isPrivate = false, missi
             {sendByCamera && <RoomLightSend master={master} onClose={() => setSendByCamera(false)} />}
             {directLink && <DirectLinkDialog master={master} open onClose={() => setDirectLink(false)} />}
             {bySound && <NotesBySound master={master} open onClose={() => setBySound(false)} />}
+            {clearing && (
+                <RemoveDialog open tiles={clearing} title={`${REMOVE_ALL_TITLE}?`} text={removeAllText(clearing.length)}
+                    confirm="Remove all"
+                    onRemove={() => master.service.clearRoom().then(() => true, err => {
+                        Logger.warn('clearRoom: ' + err);
+                        return false;
+                    })}
+                    onClose={() => setClearing(null)} />
+            )}
             {reporting && <ProblemReport master={master} open inRoom isPrivate={isPrivate} roomName={name}
                 onClose={() => setReporting(false)} />}
         </>

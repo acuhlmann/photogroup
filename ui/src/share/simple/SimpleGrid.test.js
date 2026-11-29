@@ -172,4 +172,37 @@ describe('SimpleGrid', () => {
         expect(pictures).toEqual(['blob:theirs', 'blob:mine']);
         await act(async () => root.unmount());
     });
+    it('selects squares with Select, all at once, and removes them after one question', async () => {
+        const tiles = [ready('a'), ready('b'), ready('c')];
+        const onRemoveMany = vi.fn().mockResolvedValue(true);
+        const master = { service: { id: 'r1' } };
+        const { div, root } = await render(tiles, { master, onRemoveMany });
+        const find = text => Array.from(div.querySelectorAll('button')).find(button => button.textContent === text);
+        // No boxes until "Select"; a tap on a square then selects instead of opening it.
+        expect(div.querySelector('[data-testid="simple-select-box"]')).toBeNull();
+        await act(async () => find('Select').click());
+        expect(div.querySelectorAll('[data-testid="simple-select-box"]').length).toBe(3);
+        await act(async () => div.querySelector('[aria-label="Select b.jpg"]').click());
+        const bar = () => document.querySelector('[data-testid="selection-bar"]');
+        expect(bar().textContent).toContain('1 selected');
+        await act(async () => div.querySelector('input[type="checkbox"]').click());
+        expect(bar().textContent).toContain('3 selected');
+        await act(async () => Array.from(bar().querySelectorAll('button')).find(button => button.textContent === 'Remove 3').click());
+        const dialog = document.querySelector('[role="dialog"]');
+        expect(dialog.textContent).toContain('Remove 3 photos?');
+        await act(async () => Array.from(dialog.querySelectorAll('button')).find(button => button.textContent === 'Remove 3').click());
+        expect(onRemoveMany).toHaveBeenCalledWith(tiles);
+        expect(bar()).toBeNull();
+        // Done ends selecting.
+        await act(async () => find('Done').click());
+        expect(div.querySelector('[data-testid="simple-select-box"]')).toBeNull();
+        await act(async () => root.unmount());
+        div.remove();
+    });
+
+    it('offers no Select for a single photo', async () => {
+        const { div, root } = await render([ready('a')], { master: { service: { id: 'r1' } }, onRemoveMany: vi.fn() });
+        expect(buttons(div)).not.toContain('Select');
+        await act(async () => root.unmount());
+    });
 });

@@ -28,6 +28,9 @@ import MediaStage from '../gallery/MediaStage';
 import { ALONE_SIDE, GRID_SIDE, useSmallImage } from '../gallery/smallImage';
 
 import { removeLabel } from '../gallery/removeLabel';
+import { selectedPhotos } from '../gallery/selection';
+import { SelectRow, SelectionBar } from '../gallery/SelectionBar';
+import Checkbox from '@mui/material/Checkbox';
 
 // Loads with its code maker on first use.
 const LightSend = React.lazy(() => import('../nearby/LightSend'));
@@ -92,7 +95,7 @@ function SaveButton({ tile, roomId, onError }) {
     );
 }
 
-function SimpleTile({ tile, master, roomId, onOpen, onError, onRemove, alone }) {
+function SimpleTile({ tile, master, roomId, onOpen, onError, onRemove, alone, selecting = false, checked = false, onCheck }) {
     const percent = useArriving(tile);
     const status = useArrivingText(tile, master, 'phone');
     const poster = usePreview(tile);
@@ -111,10 +114,17 @@ function SimpleTile({ tile, master, roomId, onOpen, onError, onRemove, alone }) 
     return (
         <Stack spacing={1} data-testid="simple-tile">
             <ButtonBase
-                onClick={previewOnly ? () => tile.loadFull?.() : onOpen}
-                disabled={!canOpen}
-                aria-label={previewOnly ? 'Get the full photo' : canOpen ? (tile.isVideo ? 'Play this clip' : 'Look at this photo') : undefined}
+                // While selecting, a tap on the square selects it.
+                onClick={selecting ? () => onCheck(tile) : previewOnly ? () => tile.loadFull?.() : onOpen}
+                disabled={!selecting && !canOpen}
+                role={selecting ? 'checkbox' : undefined}
+                aria-checked={selecting ? checked : undefined}
+                aria-label={selecting ? `Select ${tile.fileName || (tile.isVideo ? 'clip' : 'photo')}`
+                    : previewOnly ? 'Get the full photo' : canOpen ? (tile.isVideo ? 'Play this clip' : 'Look at this photo') : undefined}
                 sx={{
+                    outline: selecting && checked ? '3px solid' : 'none',
+                    outlineColor: 'primary.main',
+                    outlineOffset: -3,
                     position: 'relative',
                     width: '100%',
                     aspectRatio: '1 / 1',
@@ -154,6 +164,12 @@ function SimpleTile({ tile, master, roomId, onOpen, onError, onRemove, alone }) 
                         color: picture ? '#fff' : 'text.secondary',
                         filter: picture ? 'drop-shadow(0 1px 4px rgba(0,0,0,0.6))' : 'none',
                     }} />
+                )}
+                {selecting && (
+                    <Checkbox checked={checked} tabIndex={-1} disableRipple data-testid="simple-select-box"
+                        slotProps={{ input: { 'aria-hidden': true } }}
+                        sx={{ position: 'absolute', top: 4, left: 4, p: 0.5, bgcolor: 'background.paper', borderRadius: 1,
+                            '&:hover': { bgcolor: 'background.paper' } }} />
                 )}
             </ButtonBase>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -220,17 +236,33 @@ function SimpleViewer({ tiles, index, onIndexChange, onClose, roomId, onError, m
 /**
  * The simple view of a room's photos and clips: big squares, each with one
  * Save button and a Remove button, and one button to save everything new at
- * once, with one line that says where it goes.
+ * once, with one line that says where it goes. "Select" lets a tap select
+ * squares, with "Select all" and a bar to save or remove the selected ones.
  */
-function SimpleGrid({ tiles: given, roomId, onError, onRemove, master }) {
+function SimpleGrid({ tiles: given, roomId, onError, onRemove, onRemoveMany, master }) {
     useHaveChanges();
     const [openKey, setOpenKey] = useState(null);
+    // "Select" turns a tap on a square into select, for Save or Remove on several at once.
+    const [selecting, setSelecting] = useState(false);
+    const [checked, setChecked] = useState(() => new Set());
     // Other people's photos first; the ones this phone shared go last.
     const tiles = [...given.filter(tile => alreadyHave(tile) !== 'shared'), ...given.filter(tile => alreadyHave(tile) === 'shared')];
     const open = tiles.filter(viewable);
     const openIndex = open.findIndex(tile => keyOf(tile) === openKey);
     const fresh = tiles.filter(tile => !tile.loading && isReadyToSave(tile) && !alreadyHave(tile));
     const [saveAll, savingAll] = useSave(fresh, roomId, onError);
+    const { chosen, ready, arriving } = selectedPhotos(tiles, checked, keyOf);
+    const check = useCallback(tile => setChecked(before => {
+        const next = new Set(before);
+        const key = keyOf(tile);
+        if (next.has(key)) next.delete(key); else next.add(key);
+        return next;
+    }), []);
+    const stopSelecting = () => {
+        setSelecting(false);
+        setChecked(new Set());
+    };
+    const canSelect = master && tiles.length > 1;
 
     if (!tiles.length) {
         return (
@@ -246,6 +278,11 @@ function SimpleGrid({ tiles: given, roomId, onError, onRemove, master }) {
                 <Typography variant="h6" component="h2" sx={{ flex: 1, fontWeight: 600, minWidth: 'max-content' }}>
                     {countLabel(tiles)}
                 </Typography>
+                {canSelect && !selecting && (
+                    <Button size="large" onClick={() => setSelecting(true)} sx={{ textTransform: 'none', fontWeight: 600 }}>
+                        Select
+                    </Button>
+                )}
                 {/* The one room-wide save. To pick some, open a photo and swipe. */}
                 {fresh.length > 1 && canChooseFolder() && (
                     // One save dialog per photo; it opens where the last one went.
@@ -265,6 +302,12 @@ function SimpleGrid({ tiles: given, roomId, onError, onRemove, master }) {
                     {whereText(fresh.length)}
                 </Typography>
             )}
+            {selecting && canSelect && (
+                <SelectRow total={tiles.length} count={chosen.length}
+                    onAll={on => setChecked(on ? new Set(tiles.map(keyOf)) : new Set())}>
+                    <Button size="small" onClick={stopSelecting} sx={{ ml: 'auto', textTransform: 'none' }}>Done</Button>
+                </SelectRow>
+            )}
             {/* A single photo or clip gets the whole width. */}
             <Box sx={{
                 display: 'grid',
@@ -272,13 +315,19 @@ function SimpleGrid({ tiles: given, roomId, onError, onRemove, master }) {
                     : { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' },
                 maxWidth: tiles.length === 1 ? 480 : 'none',
                 gap: 2,
-                pb: 3,
+                // Room for the bar at the bottom while photos are selected.
+                pb: chosen.length ? 14 : 3,
             }}>
                 {tiles.map(tile => (
                     <SimpleTile key={keyOf(tile)} tile={tile} master={master} roomId={roomId} onError={onError} onRemove={onRemove} alone={tiles.length === 1}
+                        selecting={selecting && canSelect} checked={checked.has(keyOf(tile))} onCheck={check}
                         onOpen={() => setOpenKey(keyOf(tile))} />
                 ))}
             </Box>
+            {selecting && canSelect && chosen.length > 0 && (
+                <SelectionBar count={chosen.length} ready={ready} arriving={arriving} chosen={chosen} master={master}
+                    onClear={() => setChecked(new Set())} onRemove={onRemoveMany} />
+            )}
             {openIndex > -1 && (
                 <SimpleViewer tiles={open} index={openIndex} roomId={roomId} onError={onError} master={master}
                     onIndexChange={index => setOpenKey(keyOf(open[index]))}
@@ -294,6 +343,7 @@ SimpleGrid.propTypes = {
     roomId: PropTypes.string,
     onError: PropTypes.func,
     onRemove: PropTypes.func,
+    onRemoveMany: PropTypes.func,
 };
 
 export default SimpleGrid;

@@ -14,12 +14,9 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TableSortLabel from '@mui/material/TableSortLabel';
 import Checkbox from '@mui/material/Checkbox';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import Paper from '@mui/material/Paper';
 import { useTheme } from '@mui/material/styles';
 import { useStickyUp } from '../useStickyMedia';
 import CloudDownloadRounded from '@mui/icons-material/CloudDownloadRounded';
-import CloseRounded from '@mui/icons-material/CloseRounded';
 import DeleteRounded from '@mui/icons-material/DeleteRounded';
 import FullscreenRounded from '@mui/icons-material/FullscreenRounded';
 import LockRounded from '@mui/icons-material/LockRounded';
@@ -34,8 +31,9 @@ import TileErrorBoundary from './TileErrorBoundary';
 import LoadingTile from './LoadingTile';
 import { RatingStars } from './metadata/MediaMetadataPanel';
 import { saveLabel } from './savePhoto';
-import { saveToDevice, savedWhereText } from './saveToDevice';
-import { notIncludedText, ratedKeys, selectedPhotos, toggleSelection } from './selection';
+import { saveToDevice } from './saveToDevice';
+import { ratedKeys, selectedPhotos, toggleSelection } from './selection';
+import { SelectRow, SelectionBar } from './SelectionBar';
 import { canReadTorrentFile } from './saveRoom';
 import { removeLabel } from './removeLabel';
 import { keyOf, useArriving, usePreview } from './mediaView';
@@ -341,77 +339,6 @@ function SelectBox({ tile, checked, onCheck }) {
     );
 }
 
-/** Above the list: select all the photos shown, or the rated ones. */
-function SelectRow({ total, count, rated, allRatedOn, onAll, onRated }) {
-    const all = total > 0 && count === total;
-    return (
-        <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', px: 0.5, mb: 0.5 }}>
-            <FormControlLabel
-                control={<Checkbox size="small" checked={all} indeterminate={count > 0 && !all}
-                    onChange={() => onAll(!all)} />}
-                label={<Typography variant="body2">Select all {total}</Typography>}
-                sx={{ mr: 0 }} />
-            {rated > 0 && !allRatedOn && (
-                <Button size="small" onClick={onRated} sx={{ textTransform: 'none' }}>
-                    Select rated photos ({rated})
-                </Button>
-            )}
-        </Stack>
-    );
-}
-
-/**
- * At the bottom of the screen while photos are selected: how many, one Save
- * for all of them, and where they go. Saving goes the way a single Save goes
- * on this device: the share sheet, one download each, or one zip.
- */
-function SelectionBar({ count, ready, arriving, master, onClear }) {
-    const [saving, setSaving] = useState(false);
-    const [saved, setSaved] = useState(0);
-    // A different selection is a new save.
-    const which = ready.map(keyOf).join('\n');
-    const current = useRef(which);
-    useEffect(() => {
-        current.current = which;
-        setSaved(0);
-    }, [which]);
-    const save = () => {
-        setSaving(true);
-        const started = which;
-        const count = ready.length;
-        saveToDevice(ready, { roomId: master.service && master.service.id })
-            // A save of a selection that changed meanwhile says nothing about this one.
-            .then(result => {
-                if (current.current === started) setSaved(result === 'cancelled' ? 0 : count);
-            })
-            .catch(err => Logger.error('save selected: ' + (err && err.message ? err.message : err)))
-            .finally(() => setSaving(false));
-    };
-    const where = saved ? savedWhereText(saved, { done: true }) : (ready.length ? savedWhereText(ready.length) : '');
-    const note = [where, notIncludedText(arriving)].filter(Boolean).join(' ');
-    let label = `Save ${ready.length}`;
-    if (saving) label = 'Saving…';
-    else if (saved) label = 'Saved';
-    return (
-        <Paper elevation={8} role="region" aria-label="Selected photos" data-testid="selection-bar"
-            sx={{ position: 'fixed', zIndex: 'appBar', left: '50%', transform: 'translateX(-50%)',
-                bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', width: 'min(560px, calc(100vw - 24px))',
-                px: 1.5, py: 1, borderRadius: 2 }}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <Typography variant="body2" sx={{ fontWeight: 600, flex: 1 }} role="status">{count} selected</Typography>
-                <Button variant="contained" size="small" startIcon={<CloudDownloadRounded />}
-                    disabled={!ready.length || saving} onClick={save}>
-                    {label}
-                </Button>
-                <IconButton size="small" aria-label="Clear the selection" onClick={onClear}>
-                    <CloseRounded fontSize="small" />
-                </IconButton>
-            </Stack>
-            {note && <Typography variant="caption" component="div" sx={{ ...muted, mt: 0.5 }}>{note}</Typography>}
-        </Paper>
-    );
-}
-
 /**
  * Row props are the same: the same objects, except the facts, which are
  * worked out afresh whenever any photo changes and so are compared by value.
@@ -514,9 +441,9 @@ const WideRow = React.memo(function WideRow({ tile, fact, from, selected, checke
  * selected photo's details (editable) sit beside the list on a wide screen
  * and open under the row on a phone. A tap on a thumbnail shows the photo
  * full screen. Each row's box selects its photo (Shift for a range, Space on
- * a wide row), and a bar at the bottom saves all selected photos at once.
+ * a wide row), and a bar at the bottom saves or removes all selected photos at once.
  */
-function PhotoList({ master, tiles, facts, roomTiles, sort, onSort, openKey, onOpen, onRemove }) {
+function PhotoList({ master, tiles, facts, roomTiles, sort, onSort, openKey, onOpen, onRemove, onRemoveMany }) {
     const theme = useTheme();
     // Read the width on the first render: a phone layout first and the table
     // after would mount every thumbnail twice. Sticky, too: an unfolded
@@ -584,8 +511,8 @@ function PhotoList({ master, tiles, facts, roomTiles, sort, onSort, openKey, onO
             onRated={() => setChecked(before => new Set([...before, ...rated]))} />
     );
     const bar = selecting && (
-        <SelectionBar count={chosen.length} ready={ready} arriving={arriving} master={master}
-            onClear={() => setChecked(new Set())} />
+        <SelectionBar count={chosen.length} ready={ready} arriving={arriving} chosen={chosen} master={master}
+            onClear={() => setChecked(new Set())} onRemove={onRemoveMany} />
     );
 
     if (!wide) {
@@ -700,6 +627,7 @@ PhotoList.propTypes = {
     openKey: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
     onOpen: PropTypes.func.isRequired,
     onRemove: PropTypes.func.isRequired,
+    onRemoveMany: PropTypes.func,
 };
 
 export default PhotoList;

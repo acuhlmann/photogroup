@@ -29,6 +29,7 @@ import { openSealedPhoto } from "./openSealed";
 import SimpleGrid from "../simple/SimpleGrid";
 import ChooseToSave from "./ChooseToSave";
 import PhotoList from "./PhotoList";
+import SelectPhotos from "./SelectPhotos";
 import { setPosterSink } from "./tilePreview";
 import { CLIP_SIZE_NOTE } from "../torrent/ServerCopyLimits";
 
@@ -530,6 +531,26 @@ function Gallery(props) {
                 return false;
             });
     }, [master.torrentDeletion, showError]);
+    /** Take several photos out of the room for everyone, in one request. Resolves to false on failure. */
+    const removePhotos = useCallback(chosen => {
+        return master.torrentDeletion.deleteItems(chosen)
+            .then(removed => {
+                Logger.info('removed ' + removed.length + ' photos');
+                return true;
+            })
+            .catch(err => {
+                Logger.error('remove several: ' + (err && err.message ? err.message : err));
+                return false;
+            });
+    }, [master.torrentDeletion]);
+
+    // Geek mode's map has no list to select on: the room menu opens one.
+    const [picking, setPicking] = useState(false);
+    useEffect(() => {
+        const open = () => setPicking(true);
+        master.emitter.on('selectPhotos', open);
+        return () => master.emitter.removeListener('selectPhotos', open);
+    }, [master.emitter]);
 
     return (
         <Box
@@ -557,7 +578,7 @@ function Gallery(props) {
                 </Box>
             ) : variant === 'simple' ? (
                 <SimpleGrid tiles={tiles} master={master} roomId={master.service && master.service.id} onError={showError}
-                    onRemove={removePhoto} />
+                    onRemove={removePhoto} onRemoveMany={removePhotos} />
             ) : tiles.length === 0 ? (
                 <>
                 <Box
@@ -617,7 +638,7 @@ function Gallery(props) {
                 {variant === 'full' && (mode === 'grid' || tiles.length < 2) && visible.length > 0 && (
                     <PhotoList master={master} tiles={visible} facts={arranged.facts} roomTiles={tiles}
                         sort={view.sort} onSort={sortBy}
-                        openKey={selectedKey} onOpen={openAt} onRemove={removePhoto} />
+                        openKey={selectedKey} onOpen={openAt} onRemove={removePhoto} onRemoveMany={removePhotos} />
                 )}
                 {variant !== 'full' && (mode === 'grid' || tiles.length < 2) && <Box
                     className="stagger-children"
@@ -658,6 +679,10 @@ function Gallery(props) {
                         Drop to add them to the room
                     </Typography>
                 </Box>
+            )}
+
+            {picking && (
+                <SelectPhotos master={master} tiles={tiles} onRemoveMany={removePhotos} onClose={() => setPicking(false)} />
             )}
 
             {selectedIndex != null && (
