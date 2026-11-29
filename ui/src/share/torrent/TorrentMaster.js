@@ -34,6 +34,8 @@ import { roomTag } from '../nearby/notes';
 import { smallName } from '../nearby/smallSize';
 import { holdPreview } from '../gallery/tilePreview';
 import LoadSteps from '../loading/loadSteps';
+import { clearedText } from '../gallery/removeLabel';
+import { dropCreatorKey } from '../roomCreator';
 
 /** The room's photos by the torrent that carries them (base infoHash), in room order. */
 export function groupByTorrent(photos) {
@@ -199,6 +201,8 @@ export default class TorrentMaster {
         this.emitter.on('sseReconnected', () => this.handleResume('sse'));
         this.emitter.on('fetchServerCopyNow', photo => { this.fetchServerCopyNow(photo).catch(() => {}); });
         this.emitter.on('roomDeleted', deleted => this.roomDeleted(deleted));
+        // The photos go one by one with their own delete messages; this says who and why.
+        this.emitter.on('roomCleared', cleared => this.emitter.emit('showInfo', clearedText(cleared, this.client?.peerId)));
         this.emitter.on('retryTorrent', photo => { this.retryPhoto(photo).catch(err => Logger.warn('retryPhoto: ' + err)); });
     }
 
@@ -1030,6 +1034,7 @@ export default class TorrentMaster {
         leaveRoomNotice(note + ' The photos stay on the phones that have them.');
         // There is no room to go back to.
         forgetRoom(this.service?.id);
+        dropCreatorKey(this.service?.id);
         this.leaveRoomAndReload();
     }
 

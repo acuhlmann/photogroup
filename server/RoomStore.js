@@ -101,6 +101,7 @@ export default class RoomStore {
                 settings: room.settings || {},
                 createdAt: room.createdAt || at,
                 updatedAt: room.updatedAt || at,
+                ...(typeof room.creatorKeyHash === 'string' ? { creatorKeyHash: room.creatorKeyHash } : {}),
             }));
     }
 
@@ -143,6 +144,7 @@ export default class RoomStore {
                 settings: room.settings || {},
                 createdAt: room.createdAt,
                 updatedAt: room.updatedAt || this.now(),
+                ...(room.creatorKeyHash ? { creatorKeyHash: room.creatorKeyHash } : {}),
                 photos: (room.photos || []).map(serializablePhoto),
             })),
         });

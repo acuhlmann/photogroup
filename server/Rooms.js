@@ -9,6 +9,7 @@ import RoomStore from './RoomStore.js';
 import { parseDetails, applyDetails, PhotoDetailsError } from './PhotoDetails.js';
 import express from 'express';
 import _ from 'lodash';
+import { createHash, timingSafeEqual } from 'crypto';
 
 const SAFE_MEDIA_TYPES = new Set([
     'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'image/bmp',
@@ -32,6 +33,8 @@ const JPEG_START = Buffer.from([0xff, 0xd8, 0xff]);
 const SERVER_MANAGED_FIELDS = ['poster', 'owners', 'hasServerCopy', 'serverCopySize', 'serverCopyReceived',
     'serverCopyRequestedAt', 'serverCopyUploader', ...COPY_TIMES];
 const RELAY_SWEEP_MS = 5 * 60 * 1000;
+// The most photos one "remove these" request takes.
+const MAX_REMOVE = 2000;
 
 export default class Rooms {
 
@@ -139,6 +142,7 @@ export default class Rooms {
             room.settings = { ...room.settings, ...record.settings };
             room.createdAt = record.createdAt;
             room.updatedAt = record.updatedAt;
+            if (record.creatorKeyHash) room.creatorKeyHash = record.creatorKeyHash;
             this.rooms.set(record.id, room);
         });
         return records.length;
@@ -156,6 +160,7 @@ export default class Rooms {
     /** Register room and photo routes, including authenticated shared-detail updates. */
     registerRoomRoutes(app) {
         const rooms = this.rooms;
+        const self = this;
 
         app.delete('/api/rooms', (request, response) => {
             this.reset();
@@ -171,7 +176,9 @@ export default class Rooms {
                 peers: peers,
                 connections: room.topology.connections,
                 settings: room.settings,
-                sessionToken: sessionToken || undefined
+                sessionToken: sessionToken || undefined,
+                // This browser started the room: it may remove all photos at once.
+                creator: self.isCreator(room, request.body.creatorKey),
             });
         }
 
@@ -208,6 +215,9 @@ export default class Rooms {
             }
 
             const room = this.createRoom(id);
+            // Only a hash: rooms.json never holds a key that works.
+            const creatorKeyHash = Rooms.creatorKeyHash(request.body.creatorKey);
+            if (creatorKeyHash) room.creatorKeyHash = creatorKeyHash;
             rooms.set(id, room);
 
             joinRoom(room, request, response);
@@ -438,22 +448,8 @@ export default class Rooms {
                 let found = undefined;
                 if (infoHash) {
                     //room.serverPeer.removeTorrent(infoHash);
-                    found = room.photos.find((item, index) => {
-                        if (item.infoHash === infoHash) {
-                            room.photos.splice(index, 1);
-                            this.removeFromPhotoIndex(room, infoHash);
-                            this.relay.delete(room.id, infoHash);
-                            return true;
-                        }
-                        return false;
-                    });
-
-                    if (found) {
-                        this.sendPhotos(room, this.allRoomClients(room),'delete', infoHash);
-                        this.persist(room);
-                    } else {
-                        found = false;
-                    }
+                    found = this.removePhotos(room, [infoHash]).length > 0;
+                    if (!found) found = false;
                 }
                 response.send([found]);
 
@@ -461,6 +457,72 @@ export default class Rooms {
                 response.status(404).send('Room not found');
             }
         });
+
+        // Remove several photos at once, for everyone: what a selection's
+        // Remove sends. Anyone in the room may, as with one photo.
+        app.post('/api/rooms/:id/photos/remove', (request, response) => {
+            const room = rooms.get(request.params.id);
+            if (!room) return response.status(404).send('Room not found');
+            if (!this.sessionPeer(room, request)) return response.status(403).send('Join the room first');
+            const infoHashes = request.body?.infoHashes;
+            if (!Array.isArray(infoHashes) || infoHashes.length > MAX_REMOVE
+                || !infoHashes.every(item => typeof item === 'string' && item)) {
+                return response.status(400).send('Expected infoHashes');
+            }
+            return response.send({ removed: this.removePhotos(room, infoHashes) });
+        });
+
+        // Remove every photo in the room, for everyone. Only the browser that
+        // started the room may: it proves it with the key it made then.
+        app.post('/api/rooms/:id/clear', (request, response) => {
+            const room = rooms.get(request.params.id);
+            if (!room) return response.status(404).send('Room not found');
+            const key = request.get('X-Creator-Key') || request.body?.creatorKey;
+            if (!this.isCreator(room, key)) return response.status(403).send('Only the person who started the room can do this');
+            const peer = this.sessionPeer(room, request);
+            const removed = this.removePhotos(room, room.photos.map(photo => photo.infoHash));
+            this.updateChannel.send({ event: 'room', data: { cleared: {
+                peerId: peer?.peerId || null, name: peer?.name || '', count: removed.length,
+            } } }, this.allRoomClients(room));
+            return response.send({ removed });
+        });
+    }
+
+    /**
+     * Take these photos out of the room, with their server copies, and tell
+     * everyone. Unknown ones are skipped. Returns the infoHashes removed.
+     */
+    removePhotos(room, infoHashes) {
+        const wanted = new Set(infoHashes);
+        const removed = [];
+        room.photos = room.photos.filter(photo => {
+            if (!wanted.has(photo.infoHash)) return true;
+            wanted.delete(photo.infoHash);
+            removed.push(photo.infoHash);
+            this.removeFromPhotoIndex(room, photo.infoHash);
+            this.relay.delete(room.id, photo.infoHash);
+            return false;
+        });
+        // One message each, the way a single Remove has always told the room.
+        removed.forEach(infoHash => this.sendPhotos(room, this.allRoomClients(room), 'delete', infoHash));
+        if (removed.length) this.persist(room);
+        return removed;
+    }
+
+    /** The hash the server keeps of a room creator's key, or null for a key that isn't one. */
+    static creatorKeyHash(key) {
+        if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{16,128}$/.test(key)) return null;
+        return createHash('sha256').update(key).digest('hex');
+    }
+
+    /** Whether `key` is the one the room's creator made. Rooms from before keys have no creator. */
+    isCreator(room, key) {
+        if (!room?.creatorKeyHash) return false;
+        const hash = Rooms.creatorKeyHash(key);
+        if (!hash) return false;
+        const given = Buffer.from(hash, 'hex');
+        const kept = Buffer.from(room.creatorKeyHash, 'hex');
+        return given.length === kept.length && timingSafeEqual(given, kept);
     }
 
     /**

@@ -269,6 +269,46 @@ describe('PhotoList selection', () => {
         expect(bar().textContent).toContain('Save 2');
     });
 
+    it('removes the selected photos after one question, also ones still arriving', async () => {
+        matchMedia(true);
+        const onRemoveMany = vi.fn(() => Promise.resolve(true));
+        const arrivingTile = { infoHash: 'd', fileName: 'd.jpg', loading: true };
+        show({ tiles: [ha, arrivingTile], roomTiles: [ha, arrivingTile], facts: new Map([[ha, facts.get(a)]]), onRemoveMany });
+        click(box('a.jpg'));
+        click(box('d.jpg'));
+        expect(bar().textContent).toContain('Save 1');
+        const remove = [...bar().querySelectorAll('button')].find(button => button.textContent === 'Remove 2');
+        act(() => remove.click());
+        // It asks first, and says what happens.
+        expect(onRemoveMany).not.toHaveBeenCalled();
+        const dialog = document.querySelector('[role="dialog"]');
+        expect(dialog.textContent).toContain('Remove 2 photos?');
+        expect(dialog.textContent).toContain('for all people in it');
+        const yes = [...dialog.querySelectorAll('button')].find(button => button.textContent === 'Remove 2');
+        await act(async () => { yes.click(); });
+        expect(onRemoveMany).toHaveBeenCalledWith([ha, arrivingTile]);
+        expect(bar()).toBeNull();
+    });
+
+    it('keeps the selection and says so when the remove fails', async () => {
+        matchMedia(true);
+        const onRemoveMany = vi.fn(() => Promise.resolve(false));
+        show({ tiles: [ha, hb, hc], roomTiles: [ha, hb, hc], facts: threeFacts, onRemoveMany });
+        click(box('a.jpg'));
+        act(() => [...bar().querySelectorAll('button')].find(button => button.textContent === 'Remove 1').click());
+        const dialog = document.querySelector('[role="dialog"]');
+        await act(async () => { [...dialog.querySelectorAll('button')].find(button => button.textContent === 'Remove 1').click(); });
+        expect(document.querySelector('[role="alert"]').textContent).toBe('Could not remove the photos. Try again.');
+        expect(bar().textContent).toContain('1 selected');
+    });
+
+    it('has no Remove in the bar without a way to remove several', () => {
+        matchMedia(true);
+        showThree();
+        click(box('a.jpg'));
+        expect(bar().textContent).not.toContain('Remove');
+    });
+
     it('toggles the focused row with Space on a wide screen', () => {
         matchMedia(true);
         showThree();

@@ -1,4 +1,5 @@
 import Logger from 'js-logger';
+import { creatorKeyFor, makeCreatorKey } from './roomCreator';
 import shortid  from 'shortid';
 import cryptoRandomString from "crypto-random-string";
 import { backoffDelay } from './util/ConnectionRecovery';
@@ -267,6 +268,7 @@ export default class RoomsService {
             heard('room', event, data);
             if (data?.settings) scope.emitter.emit('roomSettings', data.settings);
             if (data?.deleted) scope.emitter.emit('roomDeleted', data.deleted);
+            if (data?.cleared) scope.emitter.emit('roomCleared', data.cleared);
         }, false);
 
         source.addEventListener('peerConnections', event => {
@@ -433,6 +435,40 @@ export default class RoomsService {
         return response.json();
     }
 
+    /** Whether the server said this browser started the room (it may remove all photos). */
+    get isCreator() {
+        return !!this._creator;
+    }
+
+    noteCreator(room) {
+        const creator = !!room?.creator;
+        if (creator !== this._creator) {
+            this._creator = creator;
+            this.emitter?.emit('roomCreator', creator);
+        }
+    }
+
+    /** Remove these photos from the room for everyone, in one request. Resolves to the infoHashes removed. */
+    async removePhotos(infoHashes) {
+        const response = await this.asMember(() => fetch(this.url + '/' + this.id + '/photos/remove', {
+            method: 'POST',
+            headers: { ...this.sessionHeaders(), 'Accept': 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ infoHashes }),
+        }));
+        if (!response.ok) throw new Error('Could not remove the photos (' + response.status + ')');
+        return (await response.json()).removed || [];
+    }
+
+    /** Remove every photo in the room for everyone. Only the browser that started the room may. */
+    async clearRoom() {
+        const response = await this.asMember(() => fetch(this.url + '/' + this.id + '/clear', {
+            method: 'POST',
+            headers: { ...this.sessionHeaders(), 'X-Creator-Key': creatorKeyFor(this.id) || '', 'Accept': 'application/json' },
+        }));
+        if (!response.ok) throw new Error('Could not remove all photos (' + response.status + ')');
+        return (await response.json()).removed || [];
+    }
+
     /** Delete this room for everyone: its photo list and server copies go now. */
     async deleteRoom() {
         const response = await this.asMember(() => fetch(this.url + '/' + this.id, { method: 'DELETE', headers: this.sessionHeaders() }));
@@ -545,7 +581,9 @@ export default class RoomsService {
         const data = {
             id: this.id,
             peer: this.peerData,
-            sessionToken: this.sessionToken
+            sessionToken: this.sessionToken,
+            // If the server does not know the room, this browser starts it.
+            creatorKey: makeCreatorKey(this.id) || undefined,
         };
 
         try {
@@ -565,6 +603,7 @@ export default class RoomsService {
 
             const room = await response.json();
             if (room.sessionToken) this.sessionToken = room.sessionToken;
+            this.noteCreator(room);
             this.listenToUrlChanges();
             return await this.withHeld(room);
 
@@ -597,7 +636,8 @@ export default class RoomsService {
         this.hasRoom = true;
         const data = {
             peer: this.peerData,
-            sessionToken: this.sessionToken
+            sessionToken: this.sessionToken,
+            creatorKey: creatorKeyFor(this.id) || undefined,
         };
 
         //await this.master.torrentsDb.clear();
@@ -627,6 +667,7 @@ export default class RoomsService {
             Logger.info('joined room');
             const room = await response.json();
             if (room.sessionToken) this.sessionToken = room.sessionToken;
+            this.noteCreator(room);
             this.listenToUrlChanges();
             return await this.withHeld(room);
 
