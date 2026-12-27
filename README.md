@@ -6,7 +6,7 @@ PhotoGroup lets groups share original, full-quality photos directly between brow
 
 > **Status:** Experimental
 > **Live:** [photogroup.network](https://photogroup.network)
-> **License:** MIT
+> **License:** [MITNC-1.1](https://github.com/the-shop/mitnc)
 
 ---
 

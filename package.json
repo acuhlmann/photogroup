@@ -25,7 +25,7 @@
     "test:watch": "node test-all.js --watch"
   },
   "author": "Alex Uhlmann",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "engines": {
     "node": ">=24.0.0"
   },
