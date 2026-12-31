@@ -97,7 +97,7 @@ docker build -t "$IMAGE" "$ROOT/wake-proxy"
 gcloud auth configure-docker --quiet
 docker push "$IMAGE"
 
-ENV_VARS="GCP_PROJECT=${PROJECT},GCE_ZONE=${ZONE},GCE_INSTANCE=${INSTANCE},ORIGIN_SCHEME=http,HEALTH_PATH=/api/__rtcConfig__,IDLE_MINUTES=${IDLE_MINUTES}"
+ENV_VARS="GCP_PROJECT=${PROJECT},GCE_ZONE=${ZONE},GCE_INSTANCE=${INSTANCE},ORIGIN_SCHEME=http,HEALTH_PATH=/share/api/__rtcConfig__,IDLE_MINUTES=${IDLE_MINUTES}"
 
 HN_ORIGIN_IP="${HN_ORIGIN_IP:-}"
 if [ -z "$HN_ORIGIN_IP" ]; then

@@ -61,6 +61,12 @@ if [ $SCP_EXIT -ne 0 ] || ! run_gcloud_ssh "test -f /tmp/$DOMAIN" "File upload v
     exit 1
 fi
 
+# WIP home page at the site root. PhotoGroup itself is under /share.
+echo "Uploading WIP home page..."
+SCP_WIP=$(gcloud compute scp ./server/config/wip.html $INSTANCE:/tmp/wip.html --project $PROJECT --zone $ZONE 2>&1)
+echo "$SCP_WIP" | grep -v "^Updating project ssh metadata\.\.\." | grep -v "^Updating instance ssh metadata\.\.\." | grep -v "^\.$" | grep -v "^done\.$" || true
+run_gcloud_ssh "sudo mkdir -p /var/www/photogroup && sudo mv /tmp/wip.html /var/www/photogroup/wip.html" "Installing WIP home page" || exit 1
+
 # Move config to sites-available
 echo "Installing nginx configuration..."
 run_gcloud_ssh "sudo mv /tmp/$DOMAIN /etc/nginx/sites-available/$DOMAIN" "Installing nginx configuration" || exit 1

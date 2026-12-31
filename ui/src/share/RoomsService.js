@@ -5,6 +5,7 @@ import { backoffDelay } from './util/ConnectionRecovery';
 import { CHUNK_BYTES, FIRST_CHUNK_BYTES } from './torrent/ServerCopyLimits';
 import { readPreference } from './preferences';
 import { serverNotReached } from './nearby/nearbyNotes';
+import { appUrl } from './appBase';
 
 const SESSION_KEY = 'pgSessionId';
 
@@ -50,7 +51,7 @@ export default class RoomsService {
         this.hasRoom = false;
         this.emitter = emitter;
 
-        this.url = '/api/rooms';
+        this.url = appUrl('/api/rooms');
 
         ({ sessionId: this.sessionId, sessionToken: this.sessionToken } = restoreSession());
         window.addEventListener('pagehide', event => this.handlePageHide(event));
@@ -183,7 +184,7 @@ export default class RoomsService {
         try { this._eventSource?.close(); } catch { /* noop */ }
         this._sseIntentionallyClosed = false;
 
-        const source = this._eventSource = new window.EventSource('/api/rooms/' + this.id + '/updates/?sessionId=' + this.sessionId);
+        const source = this._eventSource = new window.EventSource(appUrl('/api/rooms/' + this.id + '/updates/?sessionId=' + this.sessionId));
         // Whoever opened this stream re-syncs on their own; only a reconnect
         // the browser does by itself needs to ask for one (below).
         this._sseDropped = false;
@@ -445,7 +446,7 @@ export default class RoomsService {
      * that is the answer from a server that could not read its key file.
      */
     async pushConfig() {
-        const response = await fetch('/api/__pushConfig__');
+        const response = await fetch(appUrl('/api/__pushConfig__'));
         if (!response.ok) throw new Error('Could not read the push setup (' + response.status + ')');
         return response.json();
     }
@@ -482,7 +483,7 @@ export default class RoomsService {
     }
 
     fetchRtcConfig() {
-        return fetch('/api/__rtcConfig__')
+        return fetch(appUrl('/api/__rtcConfig__'))
             .then(response => {
                 return response.json();
             })
@@ -507,7 +508,7 @@ export default class RoomsService {
     }
 
     fetchTrackerConfig() {
-        return fetch('/api/__trackerConfig__')
+        return fetch(appUrl('/api/__trackerConfig__'))
             .then(response => {
                 return response.json();
             })
@@ -678,7 +679,7 @@ export default class RoomsService {
 
         update.peerId = peerId;
         try {
-            let response = await fetch('/api/rooms/' + this.id + '/peers/' + peerId, {
+            let response = await fetch(appUrl('/api/rooms/' + this.id + '/peers/' + peerId), {
                 method: 'PUT',
                 headers: {
                     'Accept': 'application/json',
@@ -965,7 +966,7 @@ export default class RoomsService {
 
     static deleteAll() {
 
-        return fetch('/api/rooms', {
+        return fetch(appUrl('/api/rooms'), {
             method: 'DELETE',
             headers: {
                 'Accept': 'application/json',

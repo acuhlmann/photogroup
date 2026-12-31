@@ -10,6 +10,15 @@
 const DB = 'photogroup-share-target';
 const STORE = 'shared-files';
 
+/** Directory this worker was loaded from: "/" or "/share/". */
+function mount() {
+    return new URL('./', self.location.href).pathname;
+}
+
+function underMount(suffix) {
+    return mount() + String(suffix || '').replace(/^\//, '');
+}
+
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 
@@ -33,8 +42,8 @@ self.addEventListener('push', event => {
     const options = {
         body: message.body || 'New photos in PhotoGroup',
         tag: message.tag || 'photogroup-new-photos',
-        icon: '/icons-192.png',
-        badge: '/icons-192.png',
+        icon: underMount('icons-192.png'),
+        badge: underMount('icons-192.png'),
         data: { roomId: message.roomId },
     };
     event.waitUntil(self.registration.showNotification(message.title || 'PhotoGroup', options));
@@ -46,7 +55,7 @@ self.addEventListener('notificationclick', event => {
     const roomId = event.notification.data?.roomId;
     // A private room's key is not in here: the page reads it from where this
     // browser keeps its rooms, the same way the link does.
-    const href = roomId ? '/?room=' + encodeURIComponent(roomId) : '/';
+    const href = roomId ? underMount('') + '?room=' + encodeURIComponent(roomId) : underMount('');
     event.waitUntil((async () => {
         if (roomId) {
             const marker = 'room=' + encodeURIComponent(roomId);
@@ -80,7 +89,7 @@ async function keepApp(files) {
     const cache = await caches.open(APP_CACHE);
     const wanted = new Set(files.map(file => new URL(file, self.location.origin).href));
     const kept = new Set((await cache.keys()).map(request => request.url));
-    const built = url => new URL(url).pathname.startsWith('/assets/');
+    const built = url => new URL(url).pathname.startsWith(underMount('assets/'));
     let failed = 0;
     // One by one: a file that fails must not stop the others.
     for (const url of wanted) {
@@ -111,7 +120,8 @@ self.addEventListener('message', event => {
 /** Whether an answer to a page load is the app's page. */
 function isAppPage(request, response) {
     const path = new URL(request.url).pathname;
-    return (path === '/' || path === '/index.html') && !response.redirected
+    const home = mount();
+    return (path === home || path === home.slice(0, -1) || path === underMount('index.html')) && !response.redirected
         && (response.headers.get('content-type') || '').includes('text/html');
 }
 
@@ -121,10 +131,10 @@ async function page(request) {
     const fresh = fetch(request).then((response) => {
         // Only the app's own page: another address of this site (a file that
         // opens in the tab, a page of the server) must not take its place.
-        if (response.ok && isAppPage(request, response)) cache.put('/index.html', response.clone());
+        if (response.ok && isAppPage(request, response)) cache.put(underMount('index.html'), response.clone());
         return response;
     });
-    const kept = await cache.match('/index.html', { ignoreVary: true });
+    const kept = await cache.match(underMount('index.html'), { ignoreVary: true });
     if (!kept) return fresh;
     let timer;
     const late = new Promise(resolve => { timer = setTimeout(() => resolve(null), PAGE_WAIT_MS); });
@@ -141,7 +151,7 @@ async function page(request) {
 /** A file of the app: the kept one for built code (its name changes with its content), else the network first. */
 async function appFile(request, url) {
     const cache = await caches.open(APP_CACHE);
-    if (url.pathname.startsWith('/assets/')) {
+    if (url.pathname.startsWith(underMount('assets/'))) {
         const kept = await cache.match(request, { ignoreVary: true });
         if (kept) return kept;
     }
@@ -158,13 +168,15 @@ async function appFile(request, url) {
 
 self.addEventListener('fetch', event => {
     const url = new URL(event.request.url);
-    if (url.pathname === '/share-target' && event.request.method === 'POST') {
+    if ((url.pathname === underMount('share-target') || url.pathname === '/share-target') && event.request.method === 'POST') {
         event.respondWith(receive(event.request));
         return;
     }
     // Only the app's own files. The server's answers and the tracker go through.
     if (event.request.method !== 'GET' || url.origin !== self.location.origin
-        || url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws') || event.request.headers.has('range')) return;
+        || url.pathname.startsWith('/api/') || url.pathname.startsWith(underMount('api/'))
+        || url.pathname.startsWith('/ws') || url.pathname.startsWith(underMount('ws'))
+        || event.request.headers.has('range')) return;
     event.respondWith((async () => {
         if (!(await keepsApp())) return fetch(event.request);
         return event.request.mode === 'navigate' ? page(event.request) : appFile(event.request, url);
@@ -176,10 +188,10 @@ async function receive(request) {
         const form = await request.formData();
         const files = form.getAll('media').filter(item => item instanceof File);
         await store(files);
-        return Response.redirect('/?shared=1', 303);
+        return Response.redirect(underMount('') + '?shared=1', 303);
     } catch (err) {
         console.error('Share target error', err);
-        return Response.redirect('/?shared=error', 303);
+        return Response.redirect(underMount('') + '?shared=error', 303);
     }
 }
 

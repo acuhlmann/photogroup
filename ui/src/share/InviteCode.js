@@ -9,11 +9,14 @@ import { QRCodeSVG } from 'qrcode.react';
 import copy from 'clipboard-copy';
 import Logger from 'js-logger';
 import { keyHash, roomKeyText } from './privateRoom';
+import { appUrl } from './appBase';
 import NearbyInvite from './nearby/NearbyInvite';
 
 /** The room's link, with a private room's key after "#". */
 export function roomUrl(id) {
-    return window.location.origin + '?room=' + encodeURIComponent(id) + keyHash(roomKeyText());
+    const mount = appUrl('/');
+    const path = mount === '/' ? '' : mount.replace(/\/$/, '');
+    return window.location.origin + path + '?room=' + encodeURIComponent(id) + keyHash(roomKeyText());
 }
 
 /**

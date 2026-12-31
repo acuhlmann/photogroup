@@ -115,7 +115,7 @@ export default class PushService {
         app,
         file = defaultPushPath(),
         keyFile = defaultKeyPath(),
-        vapidSubject = process.env.VAPID_SUBJECT || 'https://photogroup.network',
+        vapidSubject = process.env.VAPID_SUBJECT || process.env.PUBLIC_ORIGIN || 'https://photogroup.network',
         send = (subscription, payload, options) => webpush.sendNotification(subscription, payload, options),
         generateKeys = () => webpush.generateVAPIDKeys(),
         batchMs = BATCH_MS,

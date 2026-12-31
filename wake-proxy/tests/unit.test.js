@@ -19,7 +19,7 @@ describe('loadConfig', () => {
     assert.equal(cfg.zone, 'us-central1-a');
     assert.equal(cfg.instance, 'main');
     assert.equal(cfg.originScheme, 'http');
-    assert.equal(cfg.healthPath, '/api/__rtcConfig__');
+    assert.equal(cfg.healthPath, '/share/api/__rtcConfig__');
   });
 
   it('reads overrides from env', () => {
@@ -60,6 +60,7 @@ describe('wantsHtml', () => {
     assert.equal(wantsHtml({ headers: { accept: 'text/html' }, url: '/' }), true);
     assert.equal(wantsHtml({ headers: { accept: 'application/json' }, url: '/api/rooms/' }), false);
     assert.equal(wantsHtml({ headers: { accept: '*/*' }, url: '/api/__rtcConfig__' }), false);
+    assert.equal(wantsHtml({ headers: { accept: '*/*' }, url: '/share/api/__rtcConfig__' }), false);
     assert.equal(wantsHtml({ headers: { accept: '*/*' }, url: '/' }), true);
   });
 });
@@ -89,6 +90,8 @@ describe('bot-filter', () => {
     assert.equal(isProbePath('/'), false);
     assert.equal(isProbePath('/api/rooms/abc'), false);
     assert.equal(isProbePath('/ws'), false);
+    assert.equal(isProbePath('/share'), false);
+    assert.equal(isProbePath('/share/api/rooms/abc'), false);
     assert.equal(isProbePath('/static/js/main.js'), false);
   });
 

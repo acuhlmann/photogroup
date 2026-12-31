@@ -168,7 +168,8 @@ export function wantsHtml(req) {
   if (accept.includes('text/html')) return true;
   if (!accept || accept === '*/*') {
     const path = req.url?.split('?')[0] || '/';
-    if (!path.startsWith('/api/') && !path.startsWith('/__wake__/') && !path.startsWith('/ws')) {
+    if (!path.startsWith('/api/') && !path.startsWith('/share/api/')
+        && !path.startsWith('/__wake__/') && !path.startsWith('/ws') && !path.startsWith('/share/ws')) {
       return true;
     }
   }

@@ -78,6 +78,9 @@ export function isProbePath(path) {
   if (p === '/' || p.startsWith('/api/') || p.startsWith('/__wake__/') || p === '/ws' || p.startsWith('/ws/')) {
     return false;
   }
+  if (p === '/share' || p.startsWith('/share/')) {
+    return false;
+  }
   if (p.startsWith('/static/') || p.startsWith('/assets/') || p === '/favicon.ico' || p === '/manifest.json') {
     return false;
   }

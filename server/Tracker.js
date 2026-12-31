@@ -315,7 +315,7 @@ export default class Tracker {
                 }
             } else {
                 // For production, use secure WebSocket through the main server
-                wsUrl = `wss://${req.hostname}/ws`;
+                wsUrl = `wss://${req.hostname}${req.publicBase || ''}/ws`;
             }
             
             console.log(`Serving tracker config: ${wsUrl} (ready: ${!!self.wsUrl})`);

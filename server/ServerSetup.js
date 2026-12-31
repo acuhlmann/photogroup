@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import SseChannel from 'sse-channel';
 import expressRequestId from 'express-request-id';
+import { requestBase, stripPublicBase } from './PublicPath.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -68,6 +69,9 @@ export default class ServerSetup {
         // Use GZIP
         app.use(compress());
 
+        // Mounted requests arrive as /share/...; strip that before static files and routes.
+        app.use(stripPublicBase);
+
         app.use(express.static(path.join(__dirname, 'ui'), {
             etag: false,
             setHeaders: setStaticCacheHeaders
@@ -76,7 +80,7 @@ export default class ServerSetup {
         // The service worker answers shares from other apps (share_target in the
         // manifest). This only runs when it isn't installed yet: say so instead of a 404.
         app.post('/share-target', (request, response) => {
-            response.redirect(303, '/?shared=missed');
+            response.redirect(303, requestBase(request) + '/?shared=missed');
         });
         app.use(express.json());
 

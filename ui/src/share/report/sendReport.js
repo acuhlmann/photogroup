@@ -1,7 +1,8 @@
 import { downloadExport } from '../geek/exportLog';
 import { reportFileName } from './buildReport';
+import { appUrl } from '../appBase';
 
-export const REPORTS_URL = '/api/reports';
+export const REPORTS_URL = appUrl('/api/reports');
 
 /** Why a send failed, in words for the person. */
 export function sendErrorText(status) {

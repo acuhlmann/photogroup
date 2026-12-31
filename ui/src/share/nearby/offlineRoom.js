@@ -12,6 +12,7 @@ import ReopeningKvStore from '../util/ReopeningKvStore';
 import { getBaseInfoHash } from '../torrent/WebTorrentUtils';
 import { serverNotReached } from './nearbyNotes';
 import { roomKeyText } from '../privateRoom';
+import { appUrl } from '../appBase';
 
 const SAVE_MS = 500;
 const PROBE_MS = 15000;
@@ -73,7 +74,7 @@ export default class OfflineRoom {
         this.master = master;
         this.emitter = master.emitter;
         this.store = store;
-        this.probe = probe || (() => fetch('/api/__trackerConfig__', { cache: 'no-store' }).then(response => response.ok));
+        this.probe = probe || (() => fetch(appUrl('/api/__trackerConfig__'), { cache: 'no-store' }).then(response => response.ok));
         this.away = false;
         this.roomId = null;
         this.photos = new Map();

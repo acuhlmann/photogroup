@@ -3,12 +3,12 @@
   <head>
     <meta charset="utf-8">
 
-    <link rel="manifest" href="/manifest.json">
-    <link rel="icon" href="/logo.svg" type="image/svg+xml">
-    <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
-    <link rel="icon" type="image/png" sizes="192x192" href="/icons-192.png">
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="manifest" href="%BASE_URL%manifest.json">
+    <link rel="icon" href="%BASE_URL%logo.svg" type="image/svg+xml">
+    <link rel="icon" href="%BASE_URL%favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%favicon-32.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="%BASE_URL%icons-192.png">
+    <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png">
     <!-- Tell the browser it's a PWA -->
     <meta name="mobile-web-app-capable" content="yes">
     <!-- Tell iOS it's a PWA -->
@@ -157,7 +157,7 @@
             .then(function (r) { return r.ok ? r.json() : null; })
             .catch(function () { return null; });
         };
-        try { window.__pgEarly = { rtc: get('/api/__rtcConfig__'), tracker: get('/api/__trackerConfig__') }; } catch (e) {}
+        try { window.__pgEarly = { rtc: get('%BASE_URL%api/__rtcConfig__'), tracker: get('%BASE_URL%api/__trackerConfig__') }; } catch (e) {}
 
         var boot = document.getElementById('pg-boot');
         var main = document.getElementById('pg-boot-main');

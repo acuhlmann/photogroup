@@ -7,7 +7,7 @@ Cloud Run front door that **starts the GCE VM on demand**, shows a cold-start pa
 ```
 Browser → (optional Cloudflare) → Cloud Run wake-proxy (asia-southeast1)
             ├─ bot / probe → 404 (does not start VM, does not touch nginx)
-            ├─ VM stopped → GCE Start API → wait for /api/__rtcConfig__
+            ├─ VM stopped → GCE Start API → wait for /share/api/__rtcConfig__
             └─ VM running → HTTP proxy to ephemeral VM IP (Host header preserved)
 VM idle-stop timer → stops instance after ~60 minutes without nginx traffic
 ```
@@ -145,7 +145,7 @@ In Cloudflare **Analytics → Traffic / Security**, you should see mitigated bot
 | `GCE_ZONE` | `asia-east2-a` | VM zone |
 | `GCE_INSTANCE` | `main` | VM name |
 | `ORIGIN_SCHEME` | `http` | Scheme to talk to nginx (`http` recommended; set `X-Wake-Proxy: 1`) |
-| `HEALTH_PATH` | `/api/__rtcConfig__` | Readiness probe |
+| `HEALTH_PATH` | `/share/api/__rtcConfig__` | Readiness probe |
 | `READY_TIMEOUT_MS` | `180000` | Max wait for origin |
 | `WAKE_STOP_SECRET` | _(empty)_ | Enables `/__wake__/stop` |
 | `IDLE_MINUTES` | `60` | Hint shown on starting page |
