@@ -35,13 +35,19 @@ server {
                 root /var/www/certbot;
         }
 
+        # HTTPS is terminated at Cloud Run; keep redirects on the request scheme.
+        absolute_redirect off;
+
         location = / {
                 if ($wake_http_ok = 0) {
                         return 444;
                 }
                 default_type text/html;
                 charset utf-8;
-                alias /var/www/photogroup/wip.html;
+                # Serve wip.html from the document root. Aliasing that file on
+                # location = / makes nginx append index.html and return 500.
+                root /var/www/photogroup;
+                try_files /wip.html =404;
         }
 
         location = /share {
@@ -112,13 +118,19 @@ server {
                 root /var/www/certbot;
         }
 
+        # HTTPS is terminated at Cloud Run; keep redirects on the request scheme.
+        absolute_redirect off;
+
         location = / {
                 if ($wake_http_ok = 0) {
                         return 444;
                 }
                 default_type text/html;
                 charset utf-8;
-                alias /var/www/photogroup/wip.html;
+                # Serve wip.html from the document root. Aliasing that file on
+                # location = / makes nginx append index.html and return 500.
+                root /var/www/photogroup;
+                try_files /wip.html =404;
         }
 
         location = /share {
