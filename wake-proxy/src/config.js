@@ -20,7 +20,7 @@ export function loadConfig(env = process.env) {
     /** Origin scheme when talking to the VM (nginx TLS). */
     originScheme: env.ORIGIN_SCHEME || 'http',
     /** Health path on the origin (must return 200 when app is ready). */
-    healthPath: env.HEALTH_PATH || '/api/__rtcConfig__',
+    healthPath: env.HEALTH_PATH || '/share/api/__rtcConfig__',
     /** How long to wait for VM + app readiness before giving up (ms). */
     readyTimeoutMs: intEnv(env, 'READY_TIMEOUT_MS', 180_000),
     /** Interval between health polls (ms). */

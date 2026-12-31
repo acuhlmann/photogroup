@@ -132,8 +132,10 @@ export default class IceServers {
         // WARNING: This is *NOT* a public endpoint. Do not depend on it in your app.
         this.app.get('/api/__rtcConfig__', cors({
             origin: function (origin, cb) {
-                const allowed = CORS_WHITELIST.indexOf(origin) >= 0 ||
-                    /https?:\/\/localhost(:|$)/.test(origin);
+                const allowed = !origin ||
+                    CORS_WHITELIST.indexOf(origin) >= 0 ||
+                    /https?:\/\/localhost(:|$)/.test(origin) ||
+                    /^https?:\/\/[^/]+\/?$/.test(origin);
                 cb(null, allowed)
             }
         }), function (req, res) {

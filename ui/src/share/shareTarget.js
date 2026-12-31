@@ -1,4 +1,5 @@
 import Logger from 'js-logger';
+import { appUrl } from './appBase';
 
 // The page's side of sharing into PhotoGroup from other apps. The service
 // worker (public/share-target-sw.js) keeps the shared files and opens the
@@ -8,12 +9,13 @@ import Logger from 'js-logger';
 const DB = 'photogroup-share-target';
 const STORE = 'shared-files';
 const LAST_ROOM = 'photogroup.lastRoom';
-const WORKER = '/share-target-sw.js';
+const WORKER = appUrl('/share-target-sw.js');
+const SCOPE = appUrl('/');
 
 /** Register the service worker that receives shares. It caches nothing. */
 export function registerShareTarget(nav = navigator) {
     if (!nav || !nav.serviceWorker) return Promise.resolve(null);
-    return nav.serviceWorker.register(WORKER, { scope: '/' }).catch(err => {
+    return nav.serviceWorker.register(WORKER, { scope: SCOPE }).catch(err => {
         Logger.warn('Sharing into PhotoGroup is unavailable: ' + (err && err.message ? err.message : err));
         return null;
     });
@@ -24,7 +26,7 @@ export function registerShareTarget(nav = navigator) {
  * Only a build has a list of its files; a development server has none.
  * @returns {Promise<boolean>} whether the worker was asked
  */
-export async function keepAppForOffline(nav = navigator, load = () => fetch('/app-files.json', { cache: 'no-cache' })) {
+export async function keepAppForOffline(nav = navigator, load = () => fetch(appUrl('/app-files.json'), { cache: 'no-cache' })) {
     if (!nav?.serviceWorker) return false;
     try {
         const response = await load();

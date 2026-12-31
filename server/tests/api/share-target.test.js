@@ -17,4 +17,12 @@ describe('Share target', () => {
         assert.strictEqual(response.status, 303);
         assert.strictEqual(response.headers.location, '/?shared=missed');
     });
+
+    it('keeps a missed share under the /share mount', async () => {
+        const response = await request(app)
+            .post('/share/share-target')
+            .attach('media', Buffer.from([0xff, 0xd8, 0xff]), 'photo.jpg');
+        assert.strictEqual(response.status, 303);
+        assert.strictEqual(response.headers.location, '/share/?shared=missed');
+    });
 });

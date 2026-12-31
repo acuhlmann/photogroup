@@ -20,13 +20,67 @@ map $wake_http_ok $log_wake {
     1       1;
 }
 
-# Drop direct IP / unknown-host hits (no logging).
+# Drop direct IP hits that did not come through the wake proxy.
+# Wake-proxy requests for any Host reach the WIP page and /share.
 server {
         listen 80 default_server;
         listen [::]:80 default_server;
         server_name _;
-        access_log off;
-        return 444;
+
+        access_log /var/log/nginx/wake-access.log combined if=$log_wake;
+
+        client_max_body_size 10m;
+
+        location /.well-known/acme-challenge/ {
+                root /var/www/certbot;
+        }
+
+        location = / {
+                if ($wake_http_ok = 0) {
+                        return 444;
+                }
+                default_type text/html;
+                charset utf-8;
+                alias /var/www/photogroup/wip.html;
+        }
+
+        location = /share {
+                if ($wake_http_ok = 0) {
+                        return 444;
+                }
+                return 302 /share/;
+        }
+
+        location /share/ws {
+                if ($wake_http_ok = 0) {
+                        return 444;
+                }
+
+                proxy_pass          http://127.0.0.1:9000;
+                proxy_http_version  1.1;
+                proxy_set_header    Upgrade     $http_upgrade;
+                proxy_set_header    Connection  $connection_upgrade;
+                proxy_set_header    Host        $http_host;
+                proxy_set_header    X-Wake-Proxy $http_x_wake_proxy;
+        }
+
+        location /share/ {
+                if ($wake_http_ok = 0) {
+                        return 444;
+                }
+
+                proxy_pass "http://127.0.0.1:8081";
+                proxy_set_header Host $http_host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+                proxy_set_header X-Real-Port $server_port;
+                proxy_set_header X-Real-Scheme $scheme;
+        }
+
+        location / {
+                return 444;
+        }
 }
 
 server {
@@ -58,21 +112,23 @@ server {
                 root /var/www/certbot;
         }
 
-        location / {
+        location = / {
                 if ($wake_http_ok = 0) {
                         return 444;
                 }
-
-                proxy_pass "http://127.0.0.1:8081/";
-                proxy_set_header Host $http_host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
-                proxy_set_header X-Real-Port $server_port;
-                proxy_set_header X-Real-Scheme $scheme;
+                default_type text/html;
+                charset utf-8;
+                alias /var/www/photogroup/wip.html;
         }
 
-        location /ws {
+        location = /share {
+                if ($wake_http_ok = 0) {
+                        return 444;
+                }
+                return 302 /share/;
+        }
+
+        location /share/ws {
                 if ($wake_http_ok = 0) {
                         return 444;
                 }
@@ -83,5 +139,26 @@ server {
                 proxy_set_header    Connection  $connection_upgrade;
                 proxy_set_header    Host        $http_host;
                 proxy_set_header    X-Wake-Proxy $http_x_wake_proxy;
+        }
+
+        location /share/ {
+                if ($wake_http_ok = 0) {
+                        return 444;
+                }
+
+                proxy_pass "http://127.0.0.1:8081";
+                proxy_set_header Host $http_host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+                proxy_set_header X-Real-Port $server_port;
+                proxy_set_header X-Real-Scheme $scheme;
+        }
+
+        location / {
+                if ($wake_http_ok = 0) {
+                        return 444;
+                }
+                return 404;
         }
 }

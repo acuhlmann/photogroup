@@ -2,6 +2,7 @@ import NetworkTopologyFinder from "../topology/NetworkTopologyFinder";
 import Logger from 'js-logger';
 import WebTorrent from 'webtorrent';
 import { buildAnnounceList, withFallbackIceServers } from './DiscoveryConfig';
+import { appUrl } from '../appBase';
 
 const ICE_SERVERS_MAX_AGE_MS = 60 * 60 * 1000;
 
@@ -28,7 +29,7 @@ export default class TorrentCreator {
         } else {
             // Fallback to default behavior (should rarely happen)
             const isLocal = window.location.href.includes('localhost');
-            wsUrl = isLocal ? 'ws://' + window.location.hostname + ':9000' : 'wss://' + window.location.hostname + '/ws';
+            wsUrl = isLocal ? 'ws://' + window.location.hostname + ':9000' : 'wss://' + window.location.hostname + appUrl('/ws');
             Logger.warn('Using fallback tracker URL: ' + wsUrl);
         }
         

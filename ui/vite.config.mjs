@@ -100,29 +100,38 @@ const nodePolyfillPlugin = () => {
 // The service worker keeps the app for use with no network. This is the
 // list of what a build is made of (public/share-target-sw.js reads it).
 const KEPT_FILE_MAX = 4 * 1024 * 1024;
-const appFilesPlugin = () => ({
+const appFilesPlugin = () => {
+  let publicBase = '/';
+  return {
   name: 'app-files',
   apply: 'build',
+  configResolved(config) {
+    publicBase = config.base || '/';
+  },
   closeBundle() {
     const root = path.resolve(__dirname, 'build');
     if (!fs.existsSync(root)) return;
     const files = [];
+    const prefix = publicBase.endsWith('/') ? publicBase : publicBase + '/';
     const walk = (dir) => {
       fs.readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) walk(full);
         else if (!entry.name.endsWith('.map') && entry.name !== 'app-files.json' && entry.name !== 'share-target-sw.js'
           && fs.statSync(full).size <= KEPT_FILE_MAX) {
-          files.push('/' + path.relative(root, full).split(path.sep).join('/'));
+          files.push(prefix + path.relative(root, full).split(path.sep).join('/'));
         }
       });
     };
     walk(root);
     fs.writeFileSync(path.join(root, 'app-files.json'), JSON.stringify({ files: files.sort() }));
   },
-});
+  };
+};
 
 export default defineConfig({
+  // Production images set PHOTOGROUP_BASE=/share/. Local dev and tests stay at /.
+  base: process.env.PHOTOGROUP_BASE || '/',
   plugins: [
     appFilesPlugin(),
     jsxInJsPlugin(),

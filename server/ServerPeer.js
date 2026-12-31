@@ -106,7 +106,7 @@ export default class ServerPeer {
         // Get tracker URL dynamically from the tracker instance, with fallbacks
         let trackerUrl;
         if (isProd) {
-            trackerUrl = 'wss://photogroup.network/ws';
+            trackerUrl = 'wss://' + (process.env.PUBLIC_HOST || 'photogroup.network') + '/share/ws';
         } else if (this.tracker && this.tracker.getWsUrl()) {
             trackerUrl = this.tracker.getWsUrl();
             console.info('Using dynamic tracker URL: ' + trackerUrl);

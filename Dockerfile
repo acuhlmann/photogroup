@@ -5,6 +5,9 @@ FROM node:24.18-alpine AS ui-builder
 # Build argument for version number (used in Settings view)
 ARG VITE_APP_VERSION=0
 ENV VITE_APP_VERSION=$VITE_APP_VERSION
+# Production mount: PhotoGroup is served at /share, not the site root.
+ARG PHOTOGROUP_BASE=/share/
+ENV PHOTOGROUP_BASE=$PHOTOGROUP_BASE
 
 WORKDIR /app/ui
 
