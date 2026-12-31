@@ -154,4 +154,20 @@ describe('nginx wake-access.log and idle-stop config', () => {
     assert.match(mainServerBlock, /access_log\s+\/var\/log\/nginx\/wake-access\.log\s+combined\s+if=\$log_wake;/);
     assert.doesNotMatch(mainServerBlock, /^\s*access_log\s+off;/m);
   });
+
+  it('serves the WIP page at / without aliasing a file on location = /', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const __dirname = path.dirname(fileURLToPath(import.meta.url));
+    const nginxCfg = fs.readFileSync(path.resolve(__dirname, '../../server/config/photogroup.network'), 'utf8');
+    const rootLocations = [...nginxCfg.matchAll(/location = \/ \{[\s\S]*?\n        \}/g)].map((m) => m[0]);
+    assert.equal(rootLocations.length, 2);
+    for (const block of rootLocations) {
+      assert.match(block, /try_files\s+\/wip\.html\s+=404;/);
+      assert.match(block, /root\s+\/var\/www\/photogroup;/);
+      assert.doesNotMatch(block, /^\s*alias\s+/m);
+    }
+    assert.match(nginxCfg, /absolute_redirect\s+off;/);
+  });
 });
