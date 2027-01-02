@@ -10,9 +10,10 @@ import CloseRounded from '@mui/icons-material/CloseRounded';
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import { forgetRoom, listRooms, roomLabel } from './recentRooms';
 import { keyHash } from './privateRoom';
+import { appUrl } from './appBase';
 
 export function openRoomLink(room) {
-    return window.location.pathname + '?room=' + encodeURIComponent(room.id) + keyHash(room.key);
+    return appUrl('/') + '?room=' + encodeURIComponent(room.id) + keyHash(room.key);
 }
 
 /**

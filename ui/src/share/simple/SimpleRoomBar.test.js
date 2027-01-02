@@ -63,7 +63,7 @@ describe('SimpleRoomBar', () => {
             const { div, root } = await render([]);
             const send = Array.from(div.querySelectorAll('button')).find(button => button.textContent === 'Send the link instead');
             await act(async () => send.click());
-            expect(copy).toHaveBeenCalledWith(window.location.origin + '?room=room-1');
+            expect(copy).toHaveBeenCalledWith(window.location.origin + '/?room=room-1');
             expect(div.textContent).toContain('Link copied');
             await act(async () => root.unmount());
         } finally {

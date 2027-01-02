@@ -12,11 +12,13 @@ import { keyHash, roomKeyText } from './privateRoom';
 import { appUrl } from './appBase';
 import NearbyInvite from './nearby/NearbyInvite';
 
-/** The room's link, with a private room's key after "#". */
+/**
+ * The room's link, with a private room's key after "#".
+ * Keep the trailing slash of the app path: "/share?room=" is redirected to
+ * "/share/" and the room id is dropped, so a guest lands on the front page.
+ */
 export function roomUrl(id) {
-    const mount = appUrl('/');
-    const path = mount === '/' ? '' : mount.replace(/\/$/, '');
-    return window.location.origin + path + '?room=' + encodeURIComponent(id) + keyHash(roomKeyText());
+    return window.location.origin + appUrl('/') + '?room=' + encodeURIComponent(id) + keyHash(roomKeyText());
 }
 
 /**

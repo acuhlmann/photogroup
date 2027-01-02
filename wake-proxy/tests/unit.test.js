@@ -170,4 +170,24 @@ describe('nginx wake-access.log and idle-stop config', () => {
     }
     assert.match(nginxCfg, /absolute_redirect\s+off;/);
   });
+
+  it('keeps ?room= when sending a guest into the app', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const __dirname = path.dirname(fileURLToPath(import.meta.url));
+    const nginxCfg = fs.readFileSync(path.resolve(__dirname, '../../server/config/photogroup.network'), 'utf8');
+    const shareRedirects = [...nginxCfg.matchAll(/location = \/share \{[\s\S]*?\n        \}/g)].map((m) => m[0]);
+    assert.equal(shareRedirects.length, 2);
+    for (const block of shareRedirects) {
+      assert.match(block, /return 302 \/share\/\$is_args\$args;/);
+      assert.doesNotMatch(block, /return 302 \/share\/;/);
+    }
+    const rootLocations = [...nginxCfg.matchAll(/location = \/ \{[\s\S]*?\n        \}/g)].map((m) => m[0]);
+    assert.equal(rootLocations.length, 2);
+    for (const block of rootLocations) {
+      assert.match(block, /if \(\$arg_room != ""\) \{\s*return 302 \/share\/\?\$args;/);
+    }
+  });
 });
+
