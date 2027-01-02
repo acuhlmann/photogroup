@@ -42,6 +42,10 @@ server {
                 if ($wake_http_ok = 0) {
                         return 444;
                 }
+                # Old room links used /?room=. The site root is now the WIP page.
+                if ($arg_room != "") {
+                        return 302 /share/?$args;
+                }
                 default_type text/html;
                 charset utf-8;
                 # Serve wip.html from the document root. Aliasing that file on
@@ -54,7 +58,8 @@ server {
                 if ($wake_http_ok = 0) {
                         return 444;
                 }
-                return 302 /share/;
+                # Keep ?room= (and any other query). /share?room= is an invite link.
+                return 302 /share/$is_args$args;
         }
 
         location /share/ws {
@@ -125,6 +130,10 @@ server {
                 if ($wake_http_ok = 0) {
                         return 444;
                 }
+                # Old room links used /?room=. The site root is now the WIP page.
+                if ($arg_room != "") {
+                        return 302 /share/?$args;
+                }
                 default_type text/html;
                 charset utf-8;
                 # Serve wip.html from the document root. Aliasing that file on
@@ -137,7 +146,8 @@ server {
                 if ($wake_http_ok = 0) {
                         return 444;
                 }
-                return 302 /share/;
+                # Keep ?room= (and any other query). /share?room= is an invite link.
+                return 302 /share/$is_args$args;
         }
 
         location /share/ws {
